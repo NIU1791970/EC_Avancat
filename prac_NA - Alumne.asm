@@ -327,6 +327,12 @@ showNumber proc
 	push_all
 
 	mov eax, [number]
+	cmp eax, 99999
+	jle comprobarZero
+	mov eax, 99999
+	mov [number], eax
+
+	comprobarZero:
 	cmp eax, 0
 	jne noZero
 
@@ -588,21 +594,22 @@ shiftNumbers endp
 ; Rutina: addPairs
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; Aparellar nombres iguals des de la dreta de la matriu (m).
-; Recórrer la matriu per files de dreta a esquerra i de baix a dalt. 
+; Recórrer la matriu per files de dreta a esquerra i de baix a dalt.
 ; Quan es trobi una parella, dos caselles consecutives amb el mateix número, ajuntem la parella
 ; posant la suma de la parella a la casella de la dreta i un 0 a la casella de l'esquerra.
+; Sumene el valor de la suma a score per portar el tanteix de la partida
 ;Per exemple:
-; Si una fila de la matriu és: [8,4,4,2] i state = 1'', 
+; Si una fila de la matriu és: [8,4,4,2] i state = 1'',
 ; quedarà [8,0,8,2] i state = '2'.
 ; Per recórrer la matriu en assemblador, en aquest cas, l'índex va de la
-; posició 30 (posició [3][3]) a la 0 (posició [0][0]) amb increments de 
+; posició 30 (posició [3][3]) a la 0 (posició [0][0]) amb increments de
 ; 2 perquè les dades son de tipus short(WORD) 2 bytes.
 ; Els canvis s'han de fer sobre la mateixa matriu.
 ; No s'ha de mostrar la matriu.
 ;
-; Variables utilitzades:   
-; m:			Matriu de 4x4 shorts que conté l'estat del tauler de joc
-; state:		Indica l'estat del joc (1-5). ('2': S'han fet moviments).
+; Variables utilitzades:
+; m: Matriu de 4x4 shorts que conté l'estat del tauler de joc
+; state: Indica l'estat del joc (1-5). ('2': S'han fet moviments).
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 addPairs proc
 	push ebp
@@ -625,8 +632,11 @@ addPairs proc
 
 	inc ebx
 	mov dx, [m + ecx]
+	cmp dx, 0
+	je noIguals
 	cmp dx, [m + eax]
 	je nombresIguals
+	noIguals:
 	sub ecx, 2
 	sub eax, 2
 	jmp BuclePrincipal
@@ -839,11 +849,25 @@ gameWin proc
 	push ebp
 	mov  ebp, esp
 	;Inici codi d'alumne de la rutina
+	push_all
+	mov eax, 0
 
+	bucleWin:
+	cmp eax, 30
+	jg fiWin
 
+	mov bx, [m + eax]
+	cmp bx, 2048
+	je guanyat
 
+	add eax, 2
+	jmp bucleWin
 
+	guanyat:
+	mov [state], '3'
 
+	fiWin:
+	pop_all
 
  	;Fi codi d'alumne de la rutina
 	mov esp, ebp
@@ -872,9 +896,46 @@ gameBlocked proc
 	push ebp
 	mov  ebp, esp
 	;Inici codi d'alumne de la rutina
+	push_all
 
+	mov eax, 0
 
+	bucleBlock:
+	cmp eax, 30
+	jg bloquejat
 
+	mov bx, [m + eax]
+	cmp bx, 0
+	je fiBlock
+
+	cmp eax, 6			;Última columna de la fila 0
+	je mirarAbaix
+	cmp eax, 14			;Última columna de la fila 1
+	je mirarAbaix
+	cmp eax, 22			;Última columna de la fila 2
+	je mirarAbaix
+	cmp eax, 30			;Última columna de la fila 3
+	je mirarAbaix
+	cmp bx, [m + eax + 2]
+	je fiBlock			
+
+	mirarAbaix:
+	;Comprovar la casella de sota (si no som a l'última fila)
+	cmp eax, 24
+	jge seguent			
+	cmp bx, [m + eax + 8]
+	je fiBlock			;Parella vertical, no està bloquejat
+
+	seguent:
+	add eax, 2			
+	jmp bucleBlock
+
+	bloquejat:
+	mov [state], '5'
+
+	fiBlock:
+
+	pop_all
 
 
  	;Fi codi d'alumne de la rutina
@@ -1051,7 +1112,7 @@ gameScore proc
 gameScore endp
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-; Rutina: PlayGame
+;Rutina: playGame
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; Joc del 2048
 ; Subrutina principal del joc
@@ -1059,26 +1120,29 @@ gameScore endp
 ;
 ; Pseudo codi:
 ; Inicialitzar estat del joc, (state='1')
-; 
+;
 ; Mentre (state) <> '0'
-;	cridar onePlay
-;	cridar printMessage_C
+; cridar onePlay
+; cridar gameScore
+; cridar gameWin i si state=3 anem a fi
+; cridar gameBlocked i si state=5 anem a fi
+; cridar printMessage_C
 ; Fi mentre.
 ; cridar printMessage_C
 ;
-; Mostra un missatge a sota del tauler segons el valor de la variable 
+; Mostra un missatge a sota del tauler segons el valor de la variable
 ; (state). (cridar la funció printMessage_C).
-; Sortir: 
+; Sortir:
 ; S'acabat el joc.
 ;
 ; Variables utilitzades:
-; state: Indica l'estat del joc (0-5).
-;              '0': Sortir, hem premut la tecla ‘q’).
-;              '1': Continuem jugant.
-;              '2': Continuem jugant però s'han fet canvis a la matriu.
-;              '3': Has guanyat, has fet 2048
-;              '4': Taulell ple
-;              '5': Tauler bloquejat, has perdut
+; (state) : Estat del joc.
+; '0': Sortir, hem premut la tecla 'ESC').
+; '1': Continuem jugant.
+; '2': Continuem jugant però s'han fet canvis a la matriu.
+; '3': Has gunayt, has fet 2048
+; '4': Taulell ple
+; '5': Tauler bloquejat, has perdut
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 playGame proc
 	push ebp
@@ -1093,6 +1157,14 @@ playGame proc
 	je fiBucle
 	call onePlay
 	call gameScore		;Actualitza puntuacio
+	call gameWin
+	mov ebx, [state]
+	cmp ebx, '3'
+	je fiBucle
+	call gameBlocked
+	mov ebx, [state]
+	cmp ebx, '5'
+	je fiBucle
 	call printMessage_C
 	jmp bucle
 
@@ -1113,4 +1185,3 @@ playGame endp
 END
 
 
-END
