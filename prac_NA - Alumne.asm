@@ -359,8 +359,8 @@ showNumber proc
 	jmp bucleDivisor
 
 	fiDivisor:
-	mov edi, 4
-	sub edi, ecx ;4 - nombre de xifres = espais en blanc
+	mov edi, 5
+	sub edi, ecx ;5 - nombre de xifres = espais en blanc
 
 	bucleEspais:		;afegeix edi - eck (4 - nXifres) espais en blanc
 	cmp edi, 0
